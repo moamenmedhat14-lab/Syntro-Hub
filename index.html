@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#121318">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Syntro Hub">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
@@ -12,90 +13,113 @@
 <link rel="icon" href="icon-192.png">
 <title>Syntro Hub</title>
 <style>
-  html,body{margin:0;height:100%;background:#121318;font-family:Poppins,system-ui,-apple-system,sans-serif}
-  iframe{position:fixed;inset:0;width:100%;height:100%;border:0;padding-top:env(safe-area-inset-top);box-sizing:border-box;background:#121318}
-  #bar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:10;display:none;align-items:center;gap:12px;
-       background:#1B1C22;color:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.5);font-size:13.5px}
-  #bar b{display:block}#bar span{opacity:.75;font-size:12px}
-  #bar button{border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer}
-  #enable{background:#D9C6FF;color:#1D1533}
-  #later{background:transparent;color:#fff;opacity:.7}
-  #fallback{display:none;position:fixed;inset:0;place-items:center;color:#fff;text-align:center;padding:24px}
-  #fallback a{display:inline-block;margin-top:14px;background:#5B5BF6;color:#fff;padding:12px 18px;border-radius:12px;text-decoration:none;font-weight:700}
+  html,body{margin:0;height:100%;background:#121318;color:#F1F0F6;font-family:Poppins,system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wrap{min-height:100%;display:grid;place-items:center;padding:calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box;text-align:center}
+  .card{max-width:380px;width:100%}
+  img{width:84px;height:84px;border-radius:20px;margin-bottom:18px}
+  h1{font-size:22px;margin:0 0 8px}
+  p{color:#A0A0AE;font-size:14.5px;line-height:1.55;margin:0 0 22px}
+  button,a.btn{display:block;width:100%;box-sizing:border-box;min-height:48px;border-radius:12px;border:0;font:600 15px inherit;font-family:inherit;cursor:pointer;margin-bottom:10px;text-decoration:none;line-height:48px}
+  .p{background:#D9C6FF;color:#1D1533}
+  .s{background:transparent;color:#F1F0F6;border:1px solid #2E3039}
+  .hidden{display:none}
+  .spin{width:28px;height:28px;border-radius:50%;border:3px solid #2E3039;border-top-color:#D9C6FF;animation:r .8s linear infinite;margin:0 auto 14px}
+  @keyframes r{to{transform:rotate(360deg)}}
+  .hint{font-size:12.5px;color:#6E6F7C;margin-top:14px}
 </style>
 </head>
 <body>
-<iframe id="hub" title="Syntro Hub" allow="clipboard-write"></iframe>
+<div class="wrap"><div class="card">
+  <img src="icon-512.png" alt="Syntro Hub">
 
-<div id="bar">
-  <div style="flex:1"><b>Turn on notifications</b><span>Reminders, mentions and new Azure work items.</span></div>
-  <button id="later">Later</button><button id="enable">Enable</button>
-</div>
-<div id="fallback"><div><h2>Sign in to continue</h2><p>Your browser blocked the embedded sign-in.</p><a id="openHub" target="_blank" rel="noopener">Open Syntro Hub</a></div></div>
+  <div id="loading"><div class="spin"></div><p>Opening Syntro Hub…</p></div>
+
+  <div id="ask" class="hidden">
+    <h1>Turn on notifications</h1>
+    <p>Get reminders before the 12:00 deadline, @mentions and new Azure work items on this phone.</p>
+    <button class="p" id="enable">Enable notifications</button>
+    <button class="s" id="later">Not now</button>
+  </div>
+
+  <div id="install" class="hidden">
+    <h1>Add Syntro Hub to your home screen</h1>
+    <p id="installText"></p>
+    <a class="btn s" id="openHub">Open Syntro Hub without installing</a>
+  </div>
+
+  <div id="manual" class="hidden">
+    <h1>Syntro Hub</h1>
+    <p id="manualText">Tap below to open the hub.</p>
+    <a class="btn p" id="openHub2">Open Syntro Hub</a>
+  </div>
+</div></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script src="config.js"></script>
 <script>
-  /* config.js defines: HUB_URL, FIREBASE_CONFIG, VAPID_KEY */
-  const hub = document.getElementById('hub');
-  hub.src = HUB_URL;
-  document.getElementById('openHub').href = HUB_URL;
-
-  let hubWindow = null;
-  let token = localStorage.getItem('syntro:fcmToken') || '';
-  const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+{
+  /* config.js defines HUB_URL, FIREBASE_CONFIG and VAPID_KEY */
+  const $ = id => document.getElementById(id);
+  const show = id => ['loading', 'ask', 'install', 'manual'].forEach(x => $(x).classList.toggle('hidden', x !== id));
+  const store = {
+    get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const pushSupported = 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window;
+  $('openHub').href = $('openHub2').href = HUB_URL;
 
-  // The hub (inside Google's sandbox iframe) says hello; we answer with the push token.
-  window.addEventListener('message', e => {
-    if (!/\.googleusercontent\.com$/.test(new URL(e.origin).hostname)) return;
-    const m = e.data || {};
-    if (m.type === 'syntro:hello') { hubWindow = e.source; sendToken(); }
-    if (m.type === 'syntro:badge' && 'setAppBadge' in navigator) {
-      m.count ? navigator.setAppBadge(m.count).catch(() => {}) : navigator.clearAppBadge().catch(() => {});
+  /** Opens the hub in this window. Adds the push token once, so the hub links this phone to your account. */
+  function openHub(token) {
+    let url = HUB_URL;
+    if (token && token !== store.get('syntro:sentToken')) {
+      store.set('syntro:sentToken', token);
+      url += (url.includes('?') ? '&' : '?') + 'pt=' + encodeURIComponent(token);
     }
-  });
-
-  function sendToken() {
-    if (hubWindow && token) hubWindow.postMessage({ type: 'syntro:push-token', token, ua: navigator.userAgent }, '*');
+    location.replace(url);
+    // If the browser blocks the redirect for any reason, offer a button.
+    setTimeout(() => { $('openHub2').href = url; show('manual'); }, 2500);
   }
 
-  async function enablePush() {
+  async function getToken() {
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
+    await navigator.serviceWorker.ready;
+    return firebase.messaging().getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+  }
+
+  async function start() {
+    // iPhone only allows notifications for apps added to the home screen.
+    if (isIOS && !standalone) {
+      $('installText').innerHTML = 'In Safari, tap <b>Share</b> → <b>Add to Home Screen</b>, then open Syntro Hub from the new icon to turn on notifications.';
+      return show('install');
+    }
+    if (!pushSupported) return openHub('');
+    if (Notification.permission === 'granted') {
+      try { return openHub(await getToken()); } catch (e) { console.warn(e); return openHub(''); }
+    }
+    if (Notification.permission === 'default' && !store.get('syntro:askedLater')) return show('ask');
+    openHub('');
+  }
+
+  $('enable').onclick = async () => {
+    $('enable').disabled = true;
+    $('enable').textContent = 'Turning on…';
     try {
       const perm = await Notification.requestPermission();
-      if (perm !== 'granted') { hideBar(); return; }
-      firebase.initializeApp(FIREBASE_CONFIG);
-      const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
-      token = await firebase.messaging().getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
-      localStorage.setItem('syntro:fcmToken', token);
-      sendToken();
-      hideBar();
-    } catch (err) { console.error(err); alert('Could not enable notifications: ' + err.message); }
-  }
-
-  // Refresh the token silently on each launch once permission is granted.
-  async function refreshToken() {
-    try {
-      firebase.initializeApp(FIREBASE_CONFIG);
-      const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
-      token = await firebase.messaging().getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
-      localStorage.setItem('syntro:fcmToken', token);
-      sendToken();
-    } catch (err) { console.warn(err); }
-  }
-
-  const bar = document.getElementById('bar');
-  function hideBar() { bar.style.display = 'none'; localStorage.setItem('syntro:barDismissed', '1'); }
-  document.getElementById('enable').onclick = enablePush;
-  document.getElementById('later').onclick = hideBar;
-
-  if (pushSupported) {
-    if (Notification.permission === 'granted') refreshToken();
-    else if (Notification.permission === 'default' && (isStandalone || !/iPhone|iPad/.test(navigator.userAgent)) && !localStorage.getItem('syntro:barDismissed')) {
-      setTimeout(() => bar.style.display = 'flex', 2500);
+      if (perm === 'granted') return openHub(await getToken());
+    } catch (e) {
+      console.error(e);
+      alert('Could not turn on notifications: ' + e.message);
     }
-  }
+    openHub('');
+  };
+  $('later').onclick = () => { store.set('syntro:askedLater', '1'); openHub(''); };
+
+  start();
+}
 </script>
 </body>
 </html>
