@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121318">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Syntro Hub">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Syntro Hub</title>
+<style>
+  html,body{margin:0;height:100%;background:#121318;font-family:Poppins,system-ui,-apple-system,sans-serif}
+  iframe{position:fixed;inset:0;width:100%;height:100%;border:0;padding-top:env(safe-area-inset-top);box-sizing:border-box;background:#121318}
+  #bar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:10;display:none;align-items:center;gap:12px;
+       background:#1B1C22;color:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.5);font-size:13.5px}
+  #bar b{display:block}#bar span{opacity:.75;font-size:12px}
+  #bar button{border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer}
+  #enable{background:#D9C6FF;color:#1D1533}
+  #later{background:transparent;color:#fff;opacity:.7}
+  #fallback{display:none;position:fixed;inset:0;place-items:center;color:#fff;text-align:center;padding:24px}
+  #fallback a{display:inline-block;margin-top:14px;background:#5B5BF6;color:#fff;padding:12px 18px;border-radius:12px;text-decoration:none;font-weight:700}
+</style>
+</head>
+<body>
+<iframe id="hub" title="Syntro Hub" allow="clipboard-write"></iframe>
+
+<div id="bar">
+  <div style="flex:1"><b>Turn on notifications</b><span>Reminders, mentions and new Azure work items.</span></div>
+  <button id="later">Later</button><button id="enable">Enable</button>
+</div>
+<div id="fallback"><div><h2>Sign in to continue</h2><p>Your browser blocked the embedded sign-in.</p><a id="openHub" target="_blank" rel="noopener">Open Syntro Hub</a></div></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+<script src="config.js"></script>
+<script>
+  /* config.js defines: HUB_URL, FIREBASE_CONFIG, VAPID_KEY */
+  const hub = document.getElementById('hub');
+  hub.src = HUB_URL;
+  document.getElementById('openHub').href = HUB_URL;
+
+  let hubWindow = null;
+  let token = localStorage.getItem('syntro:fcmToken') || '';
+  const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const pushSupported = 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window;
+
+  // The hub (inside Google's sandbox iframe) says hello; we answer with the push token.
+  window.addEventListener('message', e => {
+    if (!/\.googleusercontent\.com$/.test(new URL(e.origin).hostname)) return;
+    const m = e.data || {};
+    if (m.type === 'syntro:hello') { hubWindow = e.source; sendToken(); }
+    if (m.type === 'syntro:badge' && 'setAppBadge' in navigator) {
+      m.count ? navigator.setAppBadge(m.count).catch(() => {}) : navigator.clearAppBadge().catch(() => {});
+    }
+  });
+
+  function sendToken() {
+    if (hubWindow && token) hubWindow.postMessage({ type: 'syntro:push-token', token, ua: navigator.userAgent }, '*');
+  }
+
+  async function enablePush() {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { hideBar(); return; }
+      firebase.initializeApp(FIREBASE_CONFIG);
+      const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
+      token = await firebase.messaging().getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+      localStorage.setItem('syntro:fcmToken', token);
+      sendToken();
+      hideBar();
+    } catch (err) { console.error(err); alert('Could not enable notifications: ' + err.message); }
+  }
+
+  // Refresh the token silently on each launch once permission is granted.
+  async function refreshToken() {
+    try {
+      firebase.initializeApp(FIREBASE_CONFIG);
+      const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
+      token = await firebase.messaging().getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+      localStorage.setItem('syntro:fcmToken', token);
+      sendToken();
+    } catch (err) { console.warn(err); }
+  }
+
+  const bar = document.getElementById('bar');
+  function hideBar() { bar.style.display = 'none'; localStorage.setItem('syntro:barDismissed', '1'); }
+  document.getElementById('enable').onclick = enablePush;
+  document.getElementById('later').onclick = hideBar;
+
+  if (pushSupported) {
+    if (Notification.permission === 'granted') refreshToken();
+    else if (Notification.permission === 'default' && (isStandalone || !/iPhone|iPad/.test(navigator.userAgent)) && !localStorage.getItem('syntro:barDismissed')) {
+      setTimeout(() => bar.style.display = 'flex', 2500);
+    }
+  }
+</script>
+</body>
+</html>

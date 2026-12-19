@@ -1,0 +1,14 @@
+// Fill these three values in, then publish the folder on GitHub Pages.
+const HUB_URL = 'https://script.google.com/a/macros/YOUR_DOMAIN/s/YOUR_DEPLOYMENT_ID/exec';
+
+// Firebase console → Project settings → General → Your apps → Web app config
+const FIREBASE_CONFIG = {
+  apiKey: 'YOUR_API_KEY',
+  authDomain: 'YOUR_PROJECT.firebaseapp.com',
+  projectId: 'YOUR_PROJECT',
+  messagingSenderId: 'YOUR_SENDER_ID',
+  appId: 'YOUR_APP_ID'
+};
+
+// Firebase console → Project settings → Cloud Messaging → Web Push certificates → Key pair
+const VAPID_KEY = 'YOUR_PUBLIC_VAPID_KEY';
