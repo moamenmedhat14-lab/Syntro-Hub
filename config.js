@@ -1,5 +1,5 @@
 // Fill these three values in, then publish the folder on GitHub Pages.
-const HUB_URL = 'https://script.google.com/a/macros/YOUR_DOMAIN/s/YOUR_DEPLOYMENT_ID/exec';
+const HUB_URL = 'https://script.google.com/a/macros/trianglz.com/s/AKfycbxRtw6hJPAAq7gFZy9i6FZgpneVZn_uvwosVUS7soW65WIV_R0GO72pkjqkqgTK5QNn/exec';
 
 // Firebase console → Project settings → General → Your apps → Web app config
 const FIREBASE_CONFIG = {
