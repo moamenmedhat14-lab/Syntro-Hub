@@ -11,4 +11,4 @@ const FIREBASE_CONFIG = {
 };
 
 // Firebase console → Project settings → Cloud Messaging → Web Push certificates → Key pair
-const VAPID_KEY = 'YOUR_PUBLIC_VAPID_KEY';
+const VAPID_KEY = 'BJPFoE99B8pIQIzi4q-6C9Lr_AvPvgrKkcO5fWKfRIok1OkNGC6F3_m8ibXrAezFAqbzKlSSCv9fEetLQZzqBVM';
