@@ -83,11 +83,21 @@
     setTimeout(() => { $('openHub2').href = url; show('manual'); }, 2500);
   }
 
+  /** The public VAPID key, cleaned of spaces/quotes/line breaks that sneak in when copying. */
+  function vapidKey() {
+    const key = String(typeof VAPID_KEY === 'undefined' ? '' : VAPID_KEY).replace(/[\s'"=]/g, '');
+    if (!/^[A-Za-z0-9_-]{80,100}$/.test(key)) {
+      throw new Error('VAPID_KEY in config.js is not a valid public key. In Firebase open Project settings → Cloud Messaging → Web Push certificates and copy the "Key pair" value (about 88 characters, usually starting with B).');
+    }
+    return key;
+  }
+
   async function getToken() {
+    const key = vapidKey();
     if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
     const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
     await navigator.serviceWorker.ready;
-    return firebase.messaging().getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+    return firebase.messaging().getToken({ vapidKey: key, serviceWorkerRegistration: reg });
   }
 
   async function start() {
