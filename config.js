@@ -3,11 +3,11 @@ const HUB_URL = 'https://script.google.com/a/macros/trianglz.com/s/AKfycbxRtw6hJ
 
 // Firebase console → Project settings → General → Your apps → Web app config
 const FIREBASE_CONFIG = {
-  apiKey: 'YOUR_API_KEY',
-  authDomain: 'YOUR_PROJECT.firebaseapp.com',
-  projectId: 'YOUR_PROJECT',
-  messagingSenderId: 'YOUR_SENDER_ID',
-  appId: 'YOUR_APP_ID'
+  apiKey: 'AIzaSyB48WSYHLKB12qavwPsNNdHlozGyouCht0',
+  authDomain: 'syntro-suqad-hub.firebaseapp.com',
+  projectId: 'syntro-suqad-hub',
+  messagingSenderId: '796336029232',
+  appId: '1:796336029232:web:dfca222026970ef602f7f5'
 };
 
 // Firebase console → Project settings → Cloud Messaging → Web Push certificates → Key pair
